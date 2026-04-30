@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta author="Oscar Unzueta Salazar">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Validador de SILOE Piscinas</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --line: #cfd8e3;
+      --header: #9fc3ea;
+      --header-dark: #79a8db;
+      --text: #243447;
+      --muted: #637487;
+      --danger: #f8d7da;
+      --danger-border: #b02a37;
+      --warn: #fff3cd;
+      --warn-border: #b58105;
+      --ok: #d1e7dd;
+      --ok-border: #146c43;
+      --shadow: 0 8px 24px rgba(16, 24, 40, 0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1700px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 28px;
+    }
+    .subtle { color: var(--muted); font-size: 13px; }
+    .panel {
+      background: var(--panel);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .top-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr;
+      gap: 12px;
+      align-items: end;
+    }
+    label {
+      display: block;
+      font-weight: bold;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+    input, select, button, textarea {
+      width: 100%;
+      min-height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 120px; }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    button {
+      width: auto;
+      cursor: pointer;
+      background: #1e6fd9;
+      color: #fff;
+      border: none;
+      padding: 10px 14px;
+      font-weight: bold;
+    }
+    button.secondary { background: #6c7a89; }
+    button.success { background: #198754; }
+    button.warn { background: #d97706; }
+    button.ghost { background: #eef4fb; color: #204870; border: 1px solid var(--line); }
+    .table-wrap { overflow: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1500px;
+    }
+    thead th {
+      background: var(--header);
+      color: #123;
+      font-size: 12px;
+      text-align: left;
+      padding: 8px 6px;
+      border: 1px solid #8db4dd;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    tbody td {
+      border: 1px solid var(--line);
+      padding: 4px;
+      font-size: 12px;
+      background: #fff;
+      vertical-align: middle;
+    }
+    tbody tr:nth-child(odd) td.meta-col {
+      background: #f4f8fd;
+    }
+    td.meta-col { background: #edf4fb; }
+    td input, td select { font-size: 12px; min-height: 28px; padding: 5px 6px; }
+    td.readonly { background: #f8fafc; }
+    .cell-error {
+      background: var(--danger) !important;
+      border-color: var(--danger-border) !important;
+    }
+    .cell-warning {
+      background: var(--warn) !important;
+      border-color: var(--warn-border) !important;
+    }
+    .hidden-row { display: none; }
+    .report {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .issues-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fbfdff;
+      min-height: 160px;
+    }
+    .issue {
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      border-left: 4px solid #999;
+      background: #fff;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .issue.error { border-left-color: var(--danger-border); }
+    .issue.warning { border-left-color: var(--warn-border); }
+    .issue.info { border-left-color: #0d6efd; }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: bold;
+      margin-right: 6px;
+    }
+    .badge.error { background: var(--danger); color: #8a1c28; }
+    .badge.warning { background: var(--warn); color: #805a00; }
+    .badge.info { background: #dbeafe; color: #13406b; }
+    .legend { display:flex; gap:12px; flex-wrap: wrap; margin-top: 8px; font-size:12px; }
+    .legend span { display:flex; align-items:center; gap:6px; }
+    .swatch { width:16px; height:16px; border:1px solid #999; border-radius:4px; }
+    .swatch.err { background: var(--danger); }
+    .swatch.warn { background: var(--warn); }
+    .muted-box {
+      padding: 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px dashed var(--line);
+      font-size: 13px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4,1fr);
+      gap: 10px;
+    }
+    .stat {
+      border:1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background:#fff;
+    }
+    .stat .n { font-size: 26px; font-weight: bold; }
+    .modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45); display:none; align-items:center; justify-content:center; z-index:999;
+    }
+    .modal.open { display:flex; }
+    .modal-card {
+      width: min(1100px, 95vw);
+      max-height: 86vh;
+      overflow: auto;
+      background: #fff;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    .criteria-table { width:100%; min-width: 900px; }
+    .criteria-table th, .criteria-table td { border:1px solid var(--line); padding:8px; font-size:12px; }
+    .criteria-table th { background:#e9f2fc; }
+    .small { font-size: 12px; color: var(--muted); }
+    .footer-note { margin-top:10px; font-size:12px; color:var(--muted); }
+    @media (max-width: 1100px) {
+      .top-grid, .report, .stats { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Validador de SILOE piscinas</h1>
+  <div class="subtle">SIMULADOR de la página SISA del Gobierno Vasco para introducir valores de SILOE</div>
+<div class="subtle">Detecta posibles problemas en los datos o incoherencias </div>
+  <div class="panel">
+    <div class="top-grid">
+      <div>
+        <label>Nombre de la piscina</label>
+        <input id="poolName" placeholder="Ej. Piscina Olabide" />
+      </div>
+      <div>
+        <label>Fecha del expediente</label>
+        <input id="reportDate" type="date" />
+      </div>
+      <div>
+        <label>Tipo de piscina</label>
+        <select id="poolType">
+          <option value="interior">Interior</option>
+          <option value="exterior">Exterior</option>
+        </select>
+      </div>
+      <div>
+        <label>Fecha apertura</label>
+        <input id="openDate" type="date" />
+      </div>
+      <div>
+        <label>Fecha cierre</label>
+        <input id="closeDate" type="date" />
+      </div>
+      <div>
+        <label>Vaso / código</label>
+        <input id="vesselCode" placeholder="Ej. Vaso 1 / 25999" />
+      </div>
+    </div>
+    <div class="btn-row">
+      <button id="validateBtn">Validar</button>
+      <button id="criteriaBtn" class="ghost">Ver criterios</button>
+      <button id="exportXmlBtn" class="success">Exportar XML</button>
+      <button id="importXmlBtn" class="secondary">Importar XML</button>
+      <button id="exportPdfBtn" class="warn">Exportar PDF</button>
+      <button id="resetBtn" class="secondary">Limpiar</button>
+      <input id="xmlFileInput" type="file" accept=".xml,text/xml" style="display:none" />
+    </div>
+    <div class="footer-note"></div>
+  </div>
+
+  <div class="panel table-wrap">
+    <table id="inputTable">
+      <thead>
+        <tr>
+          <th>PARÁMETRO</th>
+          <th>UNIDADES</th>
+          <th>LUGAR</th>
+          <th>MÉTODO</th>
+          <th>Nº MUESTREOS REALIZADOS</th>
+          <th>Nº MUESTREOS CONFORMES</th>
+          <th>VALOR MÍNIMO</th>
+          <th>VALOR MEDIO</th>
+          <th>VALOR MÁXIMO</th>
+          <th>Nº DÍAS DURACIÓN INCUMPLIMIENTO</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyRows"></tbody>
+    </table>
+    <div class="legend">
+      <span><i class="swatch err"></i> Error claro</span>
+      <span><i class="swatch warn"></i> Poco habitual / muy raro / a revisar</span>
+    </div>
+  </div>
+
+  <div class="panel report">
+    <div>
+      <h3>Resumen</h3>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div>
+      <h3>Observaciones generales</h3>
+      <div class="muted-box" id="generalObservations">Pulsa “Validar” para analizar la coherencia del formulario.</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3>Reporte de problemas encontrados</h3>
+    <div class="issues-box" id="issuesBox"></div>
+  </div>
+</div>
+
+<div class="modal" id="criteriaModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 style="margin:0">Criterios activos de validación</h2>
+      <button class="secondary" id="closeCriteriaBtn">Cerrar</button>
+    </div>
+    <p class="small">Esta tabla se genera a partir de la definición central de reglas; si modificas los límites o reglas en el código, aquí aparecerán actualizados automáticamente.</p>
+    <div id="criteriaContent"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<script>
+(function(){
+  const FIELDS = ['samples','conforming','min','mean','max','daysNc'];
+
+  const META = {
+    placeIds: {'In situ':'1','Laboratorio':'2'}
+  };
+
+  const METHOD_PRESETS = {
+    ph: ['Potenciometría','Kit','Fotometría'],
+    disinfectant: ['Kit','Espectrofotometría UV/VIS','Volumetría'],
+    cyanuric: ['Kit','Espectrofotometría UV/VIS','Volumetría'],
+    redox: ['Potenciometría'],
+    counters: ['Contadores'],
+    visual: ['Visual'],
+    nefelometrico: ['Nefelométrico'],
+    pseudomonas: ['Cultivo'],
+    legionella: ['Cultivo','PCR'],
+    ecoli: ['Número más probable','Sustrato definido','Filtración por membrana'],
+    otros: ['Otros']
+  };
+
+  const PARAMS = [
+    { key:'ph_insitu', name:'pH', units:'pH', place:'In situ', method:'Fotometría', methods:METHOD_PRESETS.ph, required:true, legal:{min:7.2,max:8.0}, absolute:{min:0,max:14}, rarity:{rareLow:6.5, rareHigh:8.5, extremeLow:6, extremeHigh:9} },
+    { key:'ph_lab', name:'pH', units:'pH', place:'Laboratorio', method:'Fotometría', methods:METHOD_PRESETS.ph, required:true, legal:{min:7.2,max:8.0}, absolute:{min:0,max:14}, rarity:{rareLow:6.5, rareHigh:8.5, extremeLow:6, extremeHigh:9} },
+    { key:'redox', name:'Potencial REDOX', units:'mV', place:'In situ', method:'Potenciometría', methods:METHOD_PRESETS.redox, required:false, optional:true, absolute:{min:0,max:1200}, rarity:{rareLow:100, rareHigh:950, extremeLow:0, extremeHigh:1100} },
+    { key:'temp_water', name:'Temperatura del agua', units:'ºC', place:'In situ', method:'Contadores', methods:METHOD_PRESETS.counters, required:true, legal:{min:24,max:30}, absolute:{min:0,max:50}, rarity:{rareLow:20, rareHigh:32, extremeLow:15, extremeHigh:35} },
+    { key:'recirculation', name:'Tiempo de recirculación', units:'horas', place:'In situ', method:'Contadores', methods:METHOD_PRESETS.counters, required:true, legal:{min:0,max:null}, absolute:{min:0,max:24}, rarity:{rareLow:0, rareHigh:8, extremeLow:0, extremeHigh:12}, note:'El límite legal depende del vaso; por defecto solo se valida no negatividad y plausibilidad.' },
+    { key:'transparency', name:'Transparencia', units:'', place:'In situ', method:'Visual', methods:METHOD_PRESETS.visual, required:true, qualitative:true },
+    { key:'turbidity_insitu', name:'Turbidez', units:'UNF', place:'In situ', method:'Nefelométrico', methods:METHOD_PRESETS.nefelometrico, required:true, legal:{min:0,max:5}, absolute:{min:0,max:50}, rarity:{rareLow:0, rareHigh:7, extremeLow:0, extremeHigh:10} },
+    { key:'turbidity_lab', name:'Turbidez', units:'UNF', place:'Laboratorio', method:'Nefelométrico', methods:METHOD_PRESETS.nefelometrico, required:true, legal:{min:0,max:5}, absolute:{min:0,max:50}, rarity:{rareLow:0, rareHigh:7, extremeLow:0, extremeHigh:10} },
+    { key:'cyanuric_insitu', name:'Ácido isocianúrico', units:'mg/l', place:'In situ', method:'Kit', methods:METHOD_PRESETS.cyanuric, required:true, optionalGroup:'cyanuric', legal:{min:0,max:100}, absolute:{min:0,max:300}, rarity:{rareLow:0, rareHigh:80, extremeLow:0, extremeHigh:150} },
+    { key:'cyanuric_lab', name:'Ácido isocianúrico', units:'mg/l', place:'Laboratorio', method:'Kit', methods:METHOD_PRESETS.cyanuric, required:true, optionalGroup:'cyanuric', legal:{min:0,max:100}, absolute:{min:0,max:300}, rarity:{rareLow:0, rareHigh:80, extremeLow:0, extremeHigh:150} },
+    { key:'bromine_insitu', name:'Bromo total', units:'mg/l', place:'In situ', method:'Kit', methods:METHOD_PRESETS.disinfectant, required:true, optionalGroup:'bromine', legal:{min:2,max:5}, absolute:{min:0,max:20}, rarity:{rareLow:1, rareHigh:7, extremeLow:0, extremeHigh:10} },
+    { key:'bromine_lab', name:'Bromo total', units:'mg/l', place:'Laboratorio', method:'Kit', methods:METHOD_PRESETS.disinfectant, required:true, optionalGroup:'bromine', legal:{min:2,max:5}, absolute:{min:0,max:20}, rarity:{rareLow:1, rareHigh:7, extremeLow:0, extremeHigh:10} },
+    { key:'chlorine_comb_insitu', name:'Cloro combinado residual', units:'mg/l', place:'In situ', method:'Espectrofotometría UV/VIS', methods:METHOD_PRESETS.disinfectant, required:true, legal:{min:0,max:0.6}, absolute:{min:0,max:10}, rarity:{rareLow:0, rareHigh:1, extremeLow:0, extremeHigh:2} },
+    { key:'chlorine_comb_lab', name:'Cloro combinado residual', units:'mg/l', place:'Laboratorio', method:'Espectrofotometría UV/VIS', methods:METHOD_PRESETS.disinfectant, required:true, legal:{min:0,max:0.6}, absolute:{min:0,max:10}, rarity:{rareLow:0, rareHigh:1, extremeLow:0, extremeHigh:2} },
+    { key:'chlorine_free_insitu', name:'Cloro libre residual', units:'mg/l', place:'In situ', method:'Espectrofotometría UV/VIS', methods:METHOD_PRESETS.disinfectant, required:true, legal:{min:0.5,max:2}, absolute:{min:0,max:10}, rarity:{rareLow:0.2, rareHigh:3, extremeLow:0, extremeHigh:5} },
+    { key:'chlorine_free_lab', name:'Cloro libre residual', units:'mg/l', place:'Laboratorio', method:'Espectrofotometría UV/VIS', methods:METHOD_PRESETS.disinfectant, required:true, legal:{min:0.5,max:2}, absolute:{min:0,max:10}, rarity:{rareLow:0.2, rareHigh:3, extremeLow:0, extremeHigh:5} },
+    { key:'ecoli', name:'E. coli', units:'UFC/100ml', place:'Laboratorio', method:'Filtración por membrana', methods:METHOD_PRESETS.ecoli, required:true, legal:{min:0,max:0}, absolute:{min:0,max:100000}, rarity:{rareLow:0, rareHigh:0, extremeLow:0, extremeHigh:100} },
+    { key:'legionella', name:'Legionella sp', units:'UFC/l', place:'Laboratorio', method:'Cultivo', methods:METHOD_PRESETS.legionella, required:false, optional:true, legal:{min:0,max:100}, absolute:{min:0,max:100000}, rarity:{rareLow:0, rareHigh:200, extremeLow:0, extremeHigh:1000} },
+    { key:'p_aeruginosa', name:'P. aeruginosa', units:'UFC/100ml', place:'Laboratorio', method:'Cultivo', methods:METHOD_PRESETS.pseudomonas, required:true, legal:{min:0,max:0}, absolute:{min:0,max:100000}, rarity:{rareLow:0, rareHigh:0, extremeLow:0, extremeHigh:100} },
+    { key:'co2', name:'CO2', units:'mg/m3', place:'In situ', method:'Contadores', methods:METHOD_PRESETS.counters, required:true, interiorOnly:true, legal:{min:0,max:500}, absolute:{min:0,max:5000}, differenceValue:true, rarity:{rareLow:0, rareHigh:800, extremeLow:0, extremeHigh:1500}, note:'Se introduce la diferencia interior - exterior.' },
+    { key:'humidity', name:'Humedad relativa', units:'%', place:'In situ', method:'Contadores', methods:METHOD_PRESETS.counters, required:true, interiorOnly:true, legal:{min:0,max:65}, absolute:{min:0,max:100}, rarity:{rareLow:20, rareHigh:70, extremeLow:0, extremeHigh:90} },
+    { key:'temp_air', name:'Temperatura ambiente', units:'ºC', place:'In situ', method:'Contadores', methods:METHOD_PRESETS.counters, required:true, interiorOnly:true, legal:{min:null,max:null}, absolute:{min:-10,max:60}, rarity:{rareLow:15, rareHigh:40, extremeLow:10, extremeHigh:50} },
+    { key:'conductivity_insitu', name:'Conductividad', units:'µS/cm', place:'In situ', method:'Otros', methods:METHOD_PRESETS.otros, required:false, optional:true, absolute:{min:0,max:10000}, rarity:{rareLow:0, rareHigh:3000, extremeLow:0, extremeHigh:5000}, note:'Se introduce el incremento frente al agua de aporte.' },
+    { key:'conductivity_lab', name:'Conductividad', units:'µS/cm', place:'Laboratorio', method:'Otros', methods:METHOD_PRESETS.otros, required:true, absolute:{min:0,max:10000}, rarity:{rareLow:0, rareHigh:3000, extremeLow:0, extremeHigh:5000}, note:'Se introduce el incremento frente al agua de aporte.' },
+    { key:'staph', name:'Staphylococcus aureus', units:'UFC/100ml', place:'Laboratorio', method:'Otros', methods:METHOD_PRESETS.otros, required:false, optional:true, legal:{min:0,max:0}, absolute:{min:0,max:100000}, rarity:{rareLow:0, rareHigh:0, extremeLow:0, extremeHigh:100} }
+  ];
+
+  const XML_MAP = {
+    ph_insitu: {id_parametro:'1', idLugar:'1'},
+    ph_lab: {id_parametro:'1', idLugar:'2'},
+    temp_water: {id_parametro:'3', idLugar:'1'},
+    recirculation: {id_parametro:'4', idLugar:'1'},
+    transparency: {id_parametro:'5', idLugar:'1'},
+    chlorine_comb_insitu: {id_parametro:'9', idLugar:'1'},
+    chlorine_comb_lab: {id_parametro:'9', idLugar:'2'},
+    chlorine_free_insitu: {id_parametro:'10', idLugar:'1'},
+    chlorine_free_lab: {id_parametro:'10', idLugar:'2'},
+    ecoli: {id_parametro:'11', idLugar:'2'},
+    p_aeruginosa: {id_parametro:'13', idLugar:'2'},
+    conductivity_lab: {id_parametro:'113', idLugar:'2'},
+    legionella: {id_parametro:'129', idLugar:'2'}
+  };
+
+  function numberToXml(v){
+    if (v === '' || v === null || v === undefined || Number.isNaN(v)) return '';
+    return String(v).replace('.', ',');
+  }
+  function xmlToNumber(v){
+    if (v == null) return '';
+    const s = String(v).trim();
+    if (!s) return '';
+    const n = Number(s.replace(/\./g,'').replace(',', '.').replace(/\.([0-9]{3})\b/g,'$1'));
+    return Number.isFinite(n) ? n : '';
+  }
+  function fmt(v){ return v === '' || v == null || Number.isNaN(v) ? '' : String(v); }
+  function toNum(v){
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim().replace(',', '.');
+    if (s === '') return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  }
+  function dateDiffDays(a,b){
+    if (!a || !b) return null;
+    const da = new Date(a+'T00:00:00');
+    const db = new Date(b+'T00:00:00');
+    if (isNaN(da) || isNaN(db)) return null;
+    return Math.round((db-da)/(1000*60*60*24))+1;
+  }
+  function escapeXml(s){
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+  }
+
+  const tbody = document.getElementById('tbodyRows');
+
+  function buildRow(p){
+    const tr = document.createElement('tr');
+    tr.dataset.key = p.key;
+    if (p.interiorOnly) tr.classList.add('interior-only');
+    const methodHtml = (p.methods && p.methods.length)
+      ? `<select data-field="method">${p.methods.map(x=>`<option ${x===p.method?'selected':''}>${x}</option>`).join('')}</select>`
+      : `<input data-field="method" type="text" value="${p.method || ''}" readonly disabled>`;
+    tr.innerHTML = `
+      <td class="meta-col">${p.name}${p.optional ? ' <span class="small">(opc.)</span>' : ''}</td>
+      <td class="meta-col">${p.units || ''}</td>
+      <td class="readonly"><input data-field="place" type="text" value="${p.place}" readonly disabled></td>
+      <td>${methodHtml}</td>
+      <td><input data-field="samples" type="number" step="1" min="0"></td>
+      <td><input data-field="conforming" type="number" step="1" min="0"></td>
+      <td><input data-field="min" ${p.qualitative ? 'disabled' : ''} type="text"></td>
+      <td><input data-field="mean" ${p.qualitative ? 'disabled' : ''} type="text"></td>
+      <td><input data-field="max" ${p.qualitative ? 'disabled' : ''} type="text"></td>
+      <td><input data-field="daysNc" type="number" step="1" min="0"></td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  PARAMS.forEach(buildRow);
+
+  function applyPoolTypeVisibility(){
+    const interior = document.getElementById('poolType').value === 'interior';
+    document.querySelectorAll('.interior-only').forEach(tr=> tr.classList.toggle('hidden-row', !interior));
+  }
+  document.getElementById('poolType').addEventListener('change', applyPoolTypeVisibility);
+  applyPoolTypeVisibility();
+
+  function getRowEl(key){ return tbody.querySelector(`tr[data-key="${key}"]`); }
+  function getRowData(key){
+    const p = PARAMS.find(x=>x.key===key);
+    const tr = getRowEl(key);
+    const o = { key:p.key, name:p.name, units:p.units, qualitative:!!p.qualitative, place:'', method:'' };
+    tr.querySelectorAll('[data-field]').forEach(el=>{
+      o[el.dataset.field] = el.value;
+    });
+    o.samples = toNum(o.samples);
+    o.conforming = toNum(o.conforming);
+    o.min = toNum(o.min);
+    o.mean = toNum(o.mean);
+    o.max = toNum(o.max);
+    o.daysNc = toNum(o.daysNc);
+    return o;
+  }
+  function getAllRowsData(){ return PARAMS.map(p=>({def:p, data:getRowData(p.key)})); }
+
+  function clearCellMarks(){
+    document.querySelectorAll('#inputTable input, #inputTable select').forEach(el=>{
+      el.classList.remove('cell-error','cell-warning');
+      el.title = '';
+    });
+  }
+
+  function markCell(key, field, severity, msg){
+    const tr = getRowEl(key);
+    const el = tr.querySelector(`[data-field="${field}"]`);
+    if (!el) return;
+    el.classList.remove('cell-error','cell-warning');
+    el.classList.add(severity === 'error' ? 'cell-error' : 'cell-warning');
+    el.title = msg;
+  }
+
+  function expectedSampling(meta){
+    const days = dateDiffDays(meta.openDate, meta.closeDate);
+    if (!days) return null;
+    const type = meta.poolType;
+    const expectedRoutine = type === 'interior' ? {min: Math.round(days*1.4), max: Math.round(days*2.4)} : {min: Math.round(days*1.2), max: Math.round(days*2.3)};
+    const expectedPeriodic = {min: Math.max(1, Math.floor(days/45)), max: Math.max(1, Math.ceil(days/25))};
+    return {days, expectedRoutine, expectedPeriodic};
+  }
+
+  function isFieldPresent(d){
+    return [d.samples,d.conforming,d.min,d.mean,d.max,d.daysNc].some(v => v !== null && v !== '' && v !== undefined);
+  }
+
+  function getCriteriaRows(){
+    return PARAMS.map(p => ({
+      parametro: p.name + ' / ' + p.place,
+      obligatorio: p.optional ? 'No' : (p.interiorOnly ? 'Solo interior' : 'Sí'),
+      legal: p.qualitative ? 'Cualitativo' : (p.legal ? `${p.legal.min ?? '—'} a ${p.legal.max ?? '—'} ${p.units}` : 'Sin rango legal fijo en esta versión'),
+      imposible: p.qualitative ? 'No debe llevar min/media/max numéricos' : `${p.absolute ? `${p.absolute.min ?? '—'} a ${p.absolute.max ?? '—'} ${p.units}` : '—'} + coherencia min≤media≤max`,
+      raro: p.rarity ? `${p.rarity.rareLow ?? '—'} a ${p.rarity.rareHigh ?? '—'} ${p.units}` : '—',
+      extremadamenteRaro: p.rarity ? `${p.rarity.extremeLow ?? '—'} a ${p.rarity.extremeHigh ?? '—'} ${p.units}` : '—',
+      nota: p.note || ''
+    }));
+  }
+
+  function renderCriteriaModal(){
+    const rows = getCriteriaRows();
+    const html = [`<table class="criteria-table"><thead><tr><th>Parámetro</th><th>Obligatorio</th><th>Rango legal</th><th>Imposible / error claro</th><th>Poco habitual</th><th>Extremadamente raro</th><th>Nota</th></tr></thead><tbody>`]
+    .concat(rows.map(r => `<tr><td>${r.parametro}</td><td>${r.obligatorio}</td><td>${r.legal}</td><td>${r.imposible}</td><td>${r.raro}</td><td>${r.extremadamenteRaro}</td><td>${r.nota}</td></tr>`))
+    .concat(['</tbody></table>']).join('');
+    document.getElementById('criteriaContent').innerHTML = html;
+  }
+
+  function estimateDaysCoherence(row, def, totalDays){
+    if (row.qualitative) return null;
+    if (![row.samples,row.min,row.mean,row.max,row.daysNc].every(v => v !== null)) return null;
+    if (!def.legal || totalDays == null || row.samples <= 0) return null;
+
+    const lower = def.legal.min;
+    const upper = def.legal.max;
+    const n = row.samples;
+    let lowerNonConf = 0;
+    let mean = row.mean;
+
+    const minIn = lower == null || row.min >= lower;
+    const maxIn = upper == null || row.max <= upper;
+    if (!minIn || !maxIn) lowerNonConf = 1;
+
+    const meanWithin = (lower == null || mean >= lower) && (upper == null || mean <= upper);
+    if (!meanWithin) {
+      lowerNonConf = Math.max(lowerNonConf, Math.ceil(n/2));
+    }
+
+    let lowerBoundFromMean = 0;
+    let upperBoundFromMean = n;
+
+    if (upper != null && row.max != null && row.min != null && mean != null && row.max > upper) {
+      const insideBest = upper;
+      const outValue = row.max;
+      if (outValue > insideBest) {
+        const need = (mean - insideBest) * n / (outValue - insideBest);
+        lowerBoundFromMean = Math.max(lowerBoundFromMean, Math.ceil(Math.max(0, need)));
+      }
+    }
+    if (lower != null && row.max != null && row.min != null && mean != null && row.min < lower) {
+      const insideBest = lower;
+      const outValue = row.min;
+      if (outValue < insideBest) {
+        const need = (insideBest - mean) * n / (insideBest - outValue);
+        lowerBoundFromMean = Math.max(lowerBoundFromMean, Math.ceil(Math.max(0, need)));
+      }
+    }
+
+    lowerNonConf = Math.max(lowerNonConf, lowerBoundFromMean);
+    const maxNonConf = n - (row.conforming ?? 0);
+    upperBoundFromMean = Math.min(upperBoundFromMean, maxNonConf >= 0 ? maxNonConf : n);
+
+    const minDays = row.samples > 0 ? Math.ceil(lowerNonConf / 2) : 0;
+    const maxDays = row.samples > 0 ? Math.min(totalDays, Math.ceil(upperBoundFromMean / 1)) : 0;
+
+    return {
+      lowerNonConf,
+      upperNonConf: upperBoundFromMean,
+      minDays,
+      maxDays,
+      coherent: row.daysNc >= minDays && row.daysNc <= maxDays,
+      explanation: `Con ${n} muestreos, por mínimo/máximo/media se estima un mínimo de ${lowerNonConf} mediciones no conformes. Eso implica al menos ${minDays} días si hay 2 controles/día. Con los datos declarados no se pueden justificar más de ${maxDays} días de incumplimiento.`
+    };
+  }
+
+  const VALIDATORS = {
+    required(meta, items, add){
+      items.forEach(({def, data}) => {
+        const active = !(def.interiorOnly && meta.poolType !== 'interior');
+        if (!active) return;
+        if (def.optional) return;
+        if (def.optionalGroup === 'cyanuric' || def.optionalGroup === 'bromine') return;
+        if (!isFieldPresent(data)) add('error', def.key, null, `${def.name} (${def.place}) es obligatorio y no tiene datos.`);
+      });
+      const anyChlorine = ['chlorine_free_insitu','chlorine_free_lab','chlorine_comb_insitu','chlorine_comb_lab'].some(k => isFieldPresent(getRowData(k)));
+      const anyBromine = ['bromine_insitu','bromine_lab'].some(k => isFieldPresent(getRowData(k)));
+      const cyanuricPresent = ['cyanuric_insitu','cyanuric_lab'].some(k => isFieldPresent(getRowData(k)));
+      if (!anyChlorine && !anyBromine) add('error', null, null, 'Debe existir desinfectante declarado: cloro o bromo.');
+      if (anyBromine && cyanuricPresent) add('warning', null, null, 'Hay ácido isocianúrico junto con bromo. Normalmente el isocianúrico tiene sentido con cloro, no con bromo.');
+    },
+
+    structural(meta, items, add){
+      const totalDays = dateDiffDays(meta.openDate, meta.closeDate);
+      if (totalDays !== null && totalDays < 1) add('error', null, null, 'La fecha de cierre no puede ser anterior a la de apertura.');
+      items.forEach(({def, data}) => {
+        if (!isFieldPresent(data)) return;
+        if (data.samples !== null && data.samples < 0) add('error', def.key, 'samples', 'El número de muestreos realizados no puede ser negativo.');
+        if (data.conforming !== null && data.conforming < 0) add('error', def.key, 'conforming', 'El número de muestreos conformes no puede ser negativo.');
+        if (data.samples !== null && data.conforming !== null && data.conforming > data.samples) add('error', def.key, 'conforming', 'Los muestreos conformes no pueden superar a los realizados.');
+        if (data.daysNc !== null && data.daysNc < 0) add('error', def.key, 'daysNc', 'Los días de incumplimiento no pueden ser negativos.');
+        if (data.daysNc !== null && totalDays !== null && data.daysNc > totalDays) add('error', def.key, 'daysNc', `Los días de incumplimiento (${data.daysNc}) no pueden superar los días de apertura (${totalDays}).`);
+        if (data.daysNc !== null && data.samples !== null && data.daysNc > data.samples) add('error', def.key, 'daysNc', `Los días de incumplimiento (${data.daysNc}) no pueden superar los muestreos realizados (${data.samples}).`);
+        if (!def.qualitative) {
+          if (data.min !== null && data.mean !== null && data.min > data.mean) add('error', def.key, 'min', 'El valor mínimo no puede ser mayor que el valor medio.');
+          if (data.mean !== null && data.max !== null && data.mean > data.max) add('error', def.key, 'mean', 'El valor medio no puede ser mayor que el valor máximo.');
+          if (data.min !== null && data.max !== null && data.min > data.max) add('error', def.key, 'min', 'El valor mínimo no puede ser mayor que el valor máximo.');
+        } else {
+          ['min','mean','max'].forEach(f => { if (data[f] !== null) add('error', def.key, f, 'Transparencia es cualitativa y no debe llevar valores numéricos.'); });
+        }
+      });
+    },
+
+    ranges(meta, items, add){
+      items.forEach(({def, data}) => {
+        if (!isFieldPresent(data) || def.qualitative) return;
+        ['min','mean','max'].forEach(field => {
+          const v = data[field];
+          if (v === null) return;
+          if (def.absolute) {
+            if (def.absolute.min != null && v < def.absolute.min) add('error', def.key, field, `${def.name}: ${field}=${v} está por debajo del mínimo físicamente posible (${def.absolute.min}).`);
+            if (def.absolute.max != null && v > def.absolute.max) add('error', def.key, field, `${def.name}: ${field}=${v} supera el máximo físicamente posible/plausible (${def.absolute.max}).`);
+          }
+          if (def.legal) {
+            if (def.legal.min != null && v < def.legal.min) add(field === 'min' || field === 'mean' ? 'warning' : 'warning', def.key, field, `${def.name}: ${field}=${v} queda por debajo del límite legal (${def.legal.min}).`);
+            if (def.legal.max != null && v > def.legal.max) add('warning', def.key, field, `${def.name}: ${field}=${v} supera el límite legal (${def.legal.max}).`);
+          }
+          if (def.rarity) {
+            if (def.rarity.extremeLow != null && v < def.rarity.extremeLow) add('warning', def.key, field, `${def.name}: ${field}=${v} es extremadamente raro.`);
+            if (def.rarity.extremeHigh != null && v > def.rarity.extremeHigh) add('warning', def.key, field, `${def.name}: ${field}=${v} es extremadamente raro.`);
+            if (def.rarity.rareLow != null && v < def.rarity.rareLow) add('warning', def.key, field, `${def.name}: ${field}=${v} es poco habitual.`);
+            if (def.rarity.rareHigh != null && v > def.rarity.rareHigh) add('warning', def.key, field, `${def.name}: ${field}=${v} es poco habitual.`);
+          }
+        });
+      });
+    },
+
+    normativeCoherence(meta, items, add){
+      items.forEach(({def, data}) => {
+        if (!isFieldPresent(data) || def.qualitative || !def.legal) return;
+        const exceedsLegal = (def.legal.min != null && data.min !== null && data.min < def.legal.min) || (def.legal.max != null && data.max !== null && data.max > def.legal.max);
+        if (exceedsLegal && data.daysNc === 0) add('error', def.key, 'daysNc', 'Se declara 0 días de incumplimiento pero el rango observado ya supera el límite legal.');
+        if (data.samples !== null && data.conforming !== null) {
+          const nonConf = data.samples - data.conforming;
+          if (exceedsLegal && nonConf <= 0) add('error', def.key, 'conforming', 'Se declaran todos los muestreos conformes pero mínimo/máximo indican incumplimiento legal.');
+          if (!exceedsLegal && data.daysNc > 0 && nonConf === 0) add('warning', def.key, 'daysNc', 'Hay días de incumplimiento declarados pero el rango y los conformes no muestran incumplimiento; revisar la serie o la carga.');
+        }
+      });
+    },
+
+    crossParameter(meta, items, add){
+      const brom = ['bromine_insitu','bromine_lab'].map(getRowData).some(r => isFieldPresent(r));
+      const chl = ['chlorine_free_insitu','chlorine_free_lab','chlorine_comb_insitu','chlorine_comb_lab'].map(getRowData).some(r => isFieldPresent(r));
+      if (brom && chl) add('warning', null, null, 'Se han informado parámetros de cloro y de bromo a la vez. Es posible en migraciones o errores de carga, pero normalmente el vaso usa uno u otro sistema.');
+
+      if (meta.poolType === 'exterior') {
+        ['co2','humidity','temp_air'].forEach(k => {
+          if (isFieldPresent(getRowData(k))) add('warning', k, null, `${PARAMS.find(p=>p.key===k).name} no suele declararse en piscina exterior.`);
+        });
+      } else {
+        ['co2','humidity','temp_air'].forEach(k => {
+          if (!isFieldPresent(getRowData(k))) add('error', k, null, `${PARAMS.find(p=>p.key===k).name} es obligatorio en piscina interior.`);
+        });
+        const air = getRowData('temp_air');
+        const water = getRowData('temp_water');
+        if (air.mean !== null && water.mean !== null) {
+          const diff = air.mean - water.mean;
+          if (diff < 1 || diff > 2) add('warning', 'temp_air', 'mean', `La diferencia media aire-agua es ${diff.toFixed(2)} ºC; lo habitual es que el aire esté 1-2 ºC por encima del agua.`);
+        }
+      }
+
+      const free = getRowData('chlorine_free_insitu');
+      const comb = getRowData('chlorine_comb_insitu');
+      if (free.mean !== null && comb.mean !== null && comb.mean > free.mean + 0.2) {
+        add('warning', 'chlorine_comb_insitu', 'mean', 'El cloro combinado medio es alto en relación con el cloro libre medio; revisar si hay error o problema de cloraminas.');
+      }
+    },
+
+    frequency(meta, items, add){
+      const exp = expectedSampling(meta);
+      if (!exp) return;
+      const routineRows = items.filter(x => x.def.place === 'In situ' && !x.def.qualitative && !x.def.optional && !x.def.interiorOnly);
+      if (routineRows.length) {
+        const candidate = routineRows.map(x => x.data.samples).filter(v => v !== null).sort((a,b)=>b-a)[0];
+        if (candidate != null) {
+          if (candidate < exp.expectedRoutine.min) add('warning', null, null, `Los muestreos de rutina parecen bajos (${candidate}) para ${exp.days} días abiertos. Rango orientativo: ${exp.expectedRoutine.min}-${exp.expectedRoutine.max}.`);
+          if (candidate > exp.expectedRoutine.max * 1.4) add('warning', null, null, `Los muestreos de rutina parecen inusualmente altos (${candidate}) para ${exp.days} días abiertos.`);
+        }
+      }
+      const periodicRows = items.filter(x => x.def.place === 'Laboratorio' && !x.def.qualitative && !x.def.optional);
+      const candidateLab = periodicRows.map(x => x.data.samples).filter(v => v !== null).sort((a,b)=>a-b)[0];
+      if (candidateLab != null) {
+        if (candidateLab < exp.expectedPeriodic.min) add('warning', null, null, `Los muestreos periódicos de laboratorio parecen bajos (${candidateLab}) para ${exp.days} días abiertos. Rango orientativo: ${exp.expectedPeriodic.min}-${exp.expectedPeriodic.max}.`);
+        if (candidateLab > exp.expectedPeriodic.max * 2) add('warning', null, null, `Los muestreos periódicos de laboratorio parecen altos (${candidateLab}) para ${exp.days} días abiertos.`);
+      }
+    },
+
+    daysEstimator(meta, items, add){
+      const totalDays = dateDiffDays(meta.openDate, meta.closeDate);
+      items.forEach(({def, data}) => {
+        if (!isFieldPresent(data)) return;
+        const est = estimateDaysCoherence(data, def, totalDays);
+        if (!est) return;
+        if (!est.coherent) add('warning', def.key, 'daysNc', `Los días de incumplimiento declarados (${data.daysNc}) no encajan bien con el rango estimado [${est.minDays}, ${est.maxDays}]. ${est.explanation}`);
+      });
+    }
+  };
+
+  function validateAll(){
+    clearCellMarks();
+    const meta = {
+      poolName: document.getElementById('poolName').value.trim(),
+      reportDate: document.getElementById('reportDate').value,
+      poolType: document.getElementById('poolType').value,
+      openDate: document.getElementById('openDate').value,
+      closeDate: document.getElementById('closeDate').value,
+      vesselCode: document.getElementById('vesselCode').value.trim()
+    };
+    const items = getAllRowsData();
+    const issues = [];
+
+    function add(severity, key, field, message){
+      issues.push({severity, key, field, message});
+      if (key && field) markCell(key, field, severity, message);
+      else if (key && !field) {
+        ['samples','conforming','min','mean','max','daysNc'].forEach(f => {
+          const tr = getRowEl(key);
+          const el = tr.querySelector(`[data-field="${f}"]`);
+          if (el && !el.disabled && el.value !== '') {
+            if (!el.classList.contains('cell-error')) markCell(key, f, severity, message);
+          }
+        });
+      }
+    }
+
+    Object.values(VALIDATORS).forEach(fn => fn(meta, items, add));
+    renderIssues(issues);
+    renderSummary(issues, meta, items);
+    return {issues, meta, items};
+  }
+
+  function renderIssues(issues){
+    const box = document.getElementById('issuesBox');
+    if (!issues.length) {
+      box.innerHTML = '<div class="issue info"><span class="badge info">OK</span>No se han detectado problemas con las reglas activas.</div>';
+      return;
+    }
+    box.innerHTML = issues.map(i => `<div class="issue ${i.severity}"><span class="badge ${i.severity}">${i.severity === 'error' ? 'ERROR' : i.severity === 'warning' ? 'REVISAR' : 'INFO'}</span>${i.message}</div>`).join('');
+  }
+
+  function renderSummary(issues, meta, items){
+    const errors = issues.filter(i=>i.severity==='error').length;
+    const warnings = issues.filter(i=>i.severity==='warning').length;
+    const filled = items.filter(x=>isFieldPresent(x.data)).length;
+    const mandatoryActive = items.filter(x=>!x.def.optional && !(x.def.interiorOnly && meta.poolType!=='interior') && x.def.optionalGroup == null).length;
+    document.getElementById('stats').innerHTML = `
+      <div class="stat"><div class="n">${errors}</div><div>Errores claros</div></div>
+      <div class="stat"><div class="n">${warnings}</div><div>Avisos</div></div>
+      <div class="stat"><div class="n">${filled}</div><div>Filas con datos</div></div>
+      <div class="stat"><div class="n">${mandatoryActive}</div><div>Filas obligatorias activas</div></div>
+    `;
+    const obs = [];
+    if (!meta.poolName) obs.push('Falta el nombre de la piscina.');
+    if (!meta.reportDate) obs.push('Conviene informar la fecha del expediente.');
+    const days = dateDiffDays(meta.openDate, meta.closeDate);
+    if (days != null) obs.push(`Periodo abierto estimado: ${days} días.`);
+    if (meta.poolType === 'interior') obs.push('Modo interior: CO2, humedad relativa y temperatura ambiente se consideran obligatorios.');
+    else obs.push('Modo exterior: CO2, humedad relativa y temperatura ambiente no se exigen.');
+    document.getElementById('generalObservations').innerHTML = obs.length ? obs.map(x=>`• ${x}`).join('<br>') : 'Sin observaciones generales.';
+  }
+
+  function resetForm(){
+    document.querySelectorAll('#inputTable input').forEach(i => i.value='');
+    document.querySelectorAll('#inputTable select, #inputTable input[readonly][data-field]').forEach(el => {
+      const key = el.closest('tr').dataset.key;
+      const def = PARAMS.find(p => p.key === key);
+      if (el.dataset.field === 'place') el.value = def.place;
+      if (el.dataset.field === 'method') el.value = def.method;
+    });
+    clearCellMarks();
+    document.getElementById('issuesBox').innerHTML='';
+    document.getElementById('stats').innerHTML='';
+    document.getElementById('generalObservations').innerHTML='Pulsa “Validar” para analizar la coherencia del formulario.';
+  }
+
+  function exportXml(){
+    const {meta, items} = validateAll();
+    const open = meta.openDate ? meta.openDate.split('-').reverse().join('/') : '';
+    const close = meta.closeDate ? meta.closeDate.split('-').reverse().join('/') : '';
+    const annio = meta.reportDate ? meta.reportDate.slice(0,4) : new Date().getFullYear();
+    const days = dateDiffDays(meta.openDate, meta.closeDate) || '';
+
+    const routine = items.map(x=>x.data.samples).filter(v=>v!=null).sort((a,b)=>b-a)[0] ?? '';
+    const periodic = items.filter(x=>x.def.place==='Laboratorio').map(x=>x.data.samples).filter(v=>v!=null).sort((a,b)=>a-b)[0] ?? '';
+    const initial = 1;
+
+    const paramsXml = items.filter(({data})=>isFieldPresent(data)).map(({def,data}) => {
+      const m = XML_MAP[def.key] || {id_parametro:def.key, idLugar:(data.place || def.place) === 'Laboratorio' ? '2':'1'};
+      return `
+                    <parametro>
+                        <id_parametro>${escapeXml(m.id_parametro)}</id_parametro>
+                        <dias_nc>${escapeXml(data.daysNc ?? '')}</dias_nc>
+                        <deter>${escapeXml(data.samples ?? '')}</deter>
+                        <deter_c>${escapeXml(data.conforming ?? '')}</deter_c>
+                        <idLugar>${escapeXml(m.idLugar)}</idLugar>
+                        <idMetodo>${escapeXml(data.method || def.method)}</idMetodo>
+                        <vc_med>${escapeXml(numberToXml(data.mean))}</vc_med>
+                        <vc_min>${escapeXml(numberToXml(data.min))}</vc_min>
+                        <vc_max>${escapeXml(numberToXml(data.max))}</vc_max>
+                    </parametro>`;
+    }).join('');
+
+    const xml = `<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<muestreos xsi:noNamespaceSchemaLocation="altaMuestra.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <muestreo>
+        <cod_seguridad>${escapeXml(meta.vesselCode || '00000000000000')}</cod_seguridad>
+        <annio>${escapeXml(annio)}</annio>
+        <laboratorio>0</laboratorio>
+        <nombre_piscina>${escapeXml(meta.poolName)}</nombre_piscina>
+        <tipo_piscina>${escapeXml(meta.poolType)}</tipo_piscina>
+        <fecha_expediente>${escapeXml(meta.reportDate ? meta.reportDate.split('-').reverse().join('/') : '')}</fecha_expediente>
+        <mvasos>
+            <mvaso>
+                <cod_v>${escapeXml(meta.vesselCode || '0')}</cod_v>
+                <c_inicial_v>${escapeXml(initial)}</c_inicial_v>
+                <c_rutina_v>${escapeXml(routine)}</c_rutina_v>
+                <c_periodico_v>${escapeXml(periodic)}</c_periodico_v>
+                <fecha_a>${escapeXml(open)}</fecha_a>
+                <fecha_c>${escapeXml(close)}</fecha_c>
+                <numdiasAp>${escapeXml(days)}</numdiasAp>
+                <parametros>${paramsXml}
+                </parametros>
+            </mvaso>
+        </mvasos>
+    </muestreo>
+</muestreos>`;
+
+    const blob = new Blob([xml], {type:'application/xml;charset=ISO-8859-1'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'muestreo_piscina.xml';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  function importXmlText(text){
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    const parserError = doc.querySelector('parsererror');
+    if (parserError) { alert('XML inválido.'); return; }
+
+    resetForm();
+    const q = tag => doc.querySelector(tag)?.textContent?.trim() || '';
+    const qv = selector => doc.querySelector(selector)?.textContent?.trim() || '';
+
+    document.getElementById('poolName').value = q('nombre_piscina');
+    document.getElementById('reportDate').value = reverseDate(q('fecha_expediente'));
+    document.getElementById('poolType').value = q('tipo_piscina') || 'interior';
+    document.getElementById('openDate').value = reverseDate(q('fecha_a'));
+    document.getElementById('closeDate').value = reverseDate(q('fecha_c'));
+    document.getElementById('vesselCode').value = q('cod_v') || q('cod_seguridad');
+    applyPoolTypeVisibility();
+
+    const params = [...doc.querySelectorAll('parametros > parametro')];
+    params.forEach(node => {
+      const idp = qvFrom(node,'id_parametro');
+      const idLugar = qvFrom(node,'idLugar');
+      const key = Object.entries(XML_MAP).find(([k,v]) => v.id_parametro === idp && v.idLugar === idLugar)?.[0];
+      if (!key) return;
+      const tr = getRowEl(key);
+      setField(tr,'samples', qvFrom(node,'deter'));
+      setField(tr,'conforming', qvFrom(node,'deter_c'));
+      setField(tr,'daysNc', qvFrom(node,'dias_nc'));
+      setField(tr,'min', xmlToNumber(qvFrom(node,'vc_min')));
+      setField(tr,'mean', xmlToNumber(qvFrom(node,'vc_med')));
+      setField(tr,'max', xmlToNumber(qvFrom(node,'vc_max')));
+    });
+  }
+
+  function qvFrom(node, tag){ return node.querySelector(tag)?.textContent?.trim() || ''; }
+  function reverseDate(s){
+    if (!s) return '';
+    const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+  }
+  function setField(tr, field, value){
+    const el = tr.querySelector(`[data-field="${field}"]`);
+    if (el) el.value = value;
+  }
+
+  async function exportPdf(){
+    const {issues, meta, items} = validateAll();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+    doc.setFontSize(14);
+    doc.text('Validador de muestreos de piscina', 10, 10);
+    doc.setFontSize(10);
+    doc.text(`Piscina: ${meta.poolName || '-'} | Tipo: ${meta.poolType} | Fecha expediente: ${meta.reportDate || '-'}`, 10, 16);
+    doc.text(`Apertura: ${meta.openDate || '-'} | Cierre: ${meta.closeDate || '-'} | Vaso: ${meta.vesselCode || '-'}`, 10, 21);
+
+    const rows = items.filter(({data})=>isFieldPresent(data)).map(({def,data}) => [
+      def.name, def.units, data.place || def.place, data.method || def.method,
+      fmt(data.samples), fmt(data.conforming), fmt(data.min), fmt(data.mean), fmt(data.max), fmt(data.daysNc)
+    ]);
+
+    doc.autoTable({
+      startY: 26,
+      head: [['Parámetro','Unidades','Lugar','Método','Muestreos','Conformes','Mín','Med','Máx','Días NC']],
+      body: rows,
+      styles: {fontSize:7, cellPadding:1.5},
+      headStyles: {fillColor:[121,168,219]}
+    });
+
+    const y = doc.lastAutoTable.finalY + 6;
+    doc.setFontSize(11);
+    doc.text('Problemas detectados', 10, y);
+    const issueRows = issues.length ? issues.map(i => [i.severity.toUpperCase(), i.message]) : [['OK', 'No se detectaron problemas con las reglas activas.']];
+    doc.autoTable({
+      startY: y + 2,
+      head: [['Nivel','Descripción']],
+      body: issueRows,
+      styles: {fontSize:8, cellPadding:1.5},
+      headStyles: {fillColor:[121,168,219]}
+    });
+
+    doc.save('muestreo_piscina.pdf');
+  }
+
+  document.getElementById('validateBtn').addEventListener('click', validateAll);
+  document.getElementById('resetBtn').addEventListener('click', resetForm);
+  document.getElementById('exportXmlBtn').addEventListener('click', exportXml);
+  document.getElementById('importXmlBtn').addEventListener('click', () => document.getElementById('xmlFileInput').click());
+  document.getElementById('xmlFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    importXmlText(await file.text());
+    e.target.value = '';
+  });
+  document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+  document.getElementById('criteriaBtn').addEventListener('click', () => {
+    renderCriteriaModal();
+    document.getElementById('criteriaModal').classList.add('open');
+  });
+  document.getElementById('closeCriteriaBtn').addEventListener('click', () => document.getElementById('criteriaModal').classList.remove('open'));
+  document.getElementById('criteriaModal').addEventListener('click', (e) => {
+    if (e.target.id === 'criteriaModal') e.currentTarget.classList.remove('open');
+  });
+
+  document.getElementById('reportDate').value = new Date().toISOString().slice(0,10);
+  renderCriteriaModal();
+  renderIssues([]);
+  renderSummary([], {
+    poolName: '',
+    reportDate: document.getElementById('reportDate').value,
+    poolType: document.getElementById('poolType').value,
+    openDate: '',
+    closeDate: '',
+    vesselCode: ''
+  }, getAllRowsData());
+})();
+</script>
+</body>
+</html>

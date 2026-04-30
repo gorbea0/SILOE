@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor de analíticas v7</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --line: #d9e0ea;
+      --text: #122033;
+      --muted: #62748a;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --ok: #16a34a;
+      --warn: #d97706;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1500px;
+      margin: 24px auto;
+      padding: 0 16px 40px;
+    }
+    .panel, .kpi, .toolbar, .table-wrap, .chart-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+    }
+    .panel, .toolbar, .chart-card, .table-wrap { padding: 16px; }
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .toolbar .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input, select, button {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      background: #fff;
+    }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: white;
+      border: none;
+      font-weight: 600;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .kpi { padding: 18px; }
+    .kpi .label { color: var(--muted); font-size: 14px; }
+    .kpi .value { font-size: 38px; font-weight: 800; margin-top: 8px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .chart-card h3, .table-wrap h3, .panel h3 { margin: 0 0 12px; }
+    .chart-area {
+      position: relative;
+      height: 420px;
+      min-height: 420px;
+      max-height: 420px;
+      overflow: hidden;
+    }
+    .chart-area canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      vertical-align: top;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 1;
+    }
+    .table-scroll {
+      max-height: 560px;
+      overflow: auto;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .bad-0 { background: #dcfce7; color: #166534; }
+    .bad-1 { background: #fee2e2; color: #991b1b; }
+    .muted { color: var(--muted); }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 6px 0 0;
+    }
+    .pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #f8fafc;
+      font-size: 12px;
+    }
+    .error {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      display: none;
+    }
+    .progress-panel { display: none; margin: 12px 0 16px; padding: 12px 14px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; color: #1e3a8a; }
+    .progress-track { height: 10px; background: #dbeafe; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .progress-bar { height: 100%; width: 0%; background: var(--accent); transition: width .15s ease; }
+    .all-param-grid { display: grid; grid-template-columns: repeat(2, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+    .mini-chart-area { position: relative; height: 240px; max-height: 240px; overflow: hidden; margin-top: 10px; }
+    .mini-chart-area canvas { width: 100% !important; height: 100% !important; }
+    @media (max-width: 1100px) {
+      .grid { grid-template-columns: 1fr; }
+      .toolbar { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+      .kpis { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
+      .all-param-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel" style="margin-bottom: 16px;">
+      <h3>Visor de analíticas de piscinas</h3>
+      <div class="muted">Lee archivos Excel con hojas por parámetro y genera tabla, filtros, estadísticas y gráficos por vaso.</div>
+    </div>
+
+    <div class="toolbar">
+      <div class="full">
+        <label>Archivo Excel</label>
+        <input id="fileInput" type="file" accept=".xlsx,.xls" />
+      </div>
+      <div>
+        <label>Vaso</label>
+        <select id="poolSelect"></select>
+      </div>
+      <div>
+        <label>Parámetro</label>
+        <select id="paramSelect"></select>
+      </div>
+      <div>
+        <label>Mostrar</label>
+        <select id="onlyNonCompliance">
+          <option value="all">Todos los registros</option>
+          <option value="1">Solo incumplimientos</option>
+        </select>
+      </div>
+      <div>
+        <label>Orden</label>
+        <select id="sortBy">
+          <option value="fecha_desc">Fecha ↓</option>
+          <option value="fecha_asc">Fecha ↑</option>
+          <option value="valor_desc">Valor ↓</option>
+          <option value="valor_asc">Valor ↑</option>
+        </select>
+      </div>
+      <div>
+        <label>Búsqueda</label>
+        <input id="searchInput" type="text" placeholder="Filtrar por texto" />
+      </div>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+    <div id="progressPanel" class="progress-panel"><div id="progressText">Leyendo Excel…</div><div class="progress-track"><div id="progressBar" class="progress-bar"></div></div></div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="label">Registros visibles</div><div class="value" id="kpiRows">0</div></div>
+      <div class="kpi"><div class="label">Incumplimientos visibles</div><div class="value" id="kpiBad">0</div></div>
+      <div class="kpi"><div class="label">Días con incumplimiento</div><div class="value" id="kpiBadDays">0</div></div>
+      <div class="kpi"><div class="label">Parámetros visibles</div><div class="value" id="kpiParams">0</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="table-wrap">
+        <h3>Vista</h3>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>fecha</th>
+                <th>vaso</th>
+                <th>parametro</th>
+                <th id="thValor">valor</th>
+                <th id="thValor2">valor 2</th>
+                <th>diferencia</th>
+                <th>incumplimiento</th>
+                <th>motivo</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="chart-card" style="margin-bottom: 16px;">
+          <h3>Gráfico del vaso seleccionado</h3>
+          <div class="chart-area"><canvas id="chart"></canvas></div>
+        </div>
+        <div class="panel">
+          <h3>Resumen</h3>
+          <div id="summary"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px;">
+      <h3>Resumen completo del vaso seleccionado</h3>
+      <div class="muted">Selecciona un vaso para ver todos sus parámetros con estadísticas, una gráfica por parámetro y exportar el XML resumen del vaso.</div>
+      <div class="row" style="margin: 12px 0 0;"><button id="xmlButton" type="button" style="max-width: 260px;">Generar XML del vaso</button></div>
+      <div id="allParamSummary" class="all-param-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_EXCEL_ROWS = 732;
+
+    const PARAM_CONFIG = {
+      TURBinsitu: { nombre: 'Turbidez in situ', min: 0, max: 5 },
+      pHinsitu: { nombre: 'pH in situ', min: 7.2, max: 8 },
+      TIEMPORECIR: { nombre: 'Tiempo recirculación', min: 0, max: null, fixedByPool: true },
+      CLCOMBinsitu: { nombre: 'Cloro combinado in situ', min: 0, max: 0.6 },
+      CLRESIDUALinsitu: { nombre: 'Cloro residual in situ', min: 0.5, max: 2 },
+      Staphylococcus: { nombre: 'Staphylococcus', min: 0, max: 0 },
+      Conductividad: { nombre: 'Conductividad', min: 0, max: 1000, useDifference290: true },
+      pHlab: { nombre: 'pH laboratorio', min: 7.2, max: 8 },
+      TURBI_LAB: { nombre: 'Turbidez laboratorio', min: 0, max: 5 },
+      'E.coli': { nombre: 'E. coli', min: 0, max: 0 },
+      Legionella: { nombre: 'Legionella', min: 0, max: 0 },
+      Pseudomonas: { nombre: 'Pseudomona', min: 0, max: 0 },
+      HRELATIVA: { nombre: 'Humedad relativa', min: 0, max: 65, airShared: true },
+      CO2: { nombre: 'CO2', min: null, max: 500, airShared: true, paired: true },
+      'Tªambiente': { nombre: 'Tª ambiente', min: 1, max: 2, paired: true, rawValueForStats: true },
+      T_AGUA: { nombre: 'Tª agua', min: null, max: null }
+    };
+
+    const RECIRC_TARGETS = {};
+
+    // Códigos de ejemplo para exportación XML. Sustituir aquí por los códigos Siloé reales.
+    const XML_POOL_CODES = {
+      'Abetxuko Vaso 1': '10001', 'Abetxuko Vaso 2': '10002', 'Aldabe Vaso 1': '10003', 'Aldabe Vaso 2': '10004',
+      'Aquamendi Vaso 1': '10005', 'Aquamendi Vaso 2': '10006', 'Bomberos Vaso 1': '10007',
+      'Gamarra Vaso 1': '10008', 'Gamarra Vaso 2': '10009', 'Gamarra Vaso 3': '10010', 'Gamarra Vaso 4': '10011',
+      'Hegoalde Vaso 1': '10012', 'Hegoalde Vaso 2': '10013', 'Ibaiondo Vaso 1': '10014', 'Ibaiondo Vaso 2': '10015',
+      'Iparralde Vaso 1': '10016', 'Iparralde Vaso 2': '10017', 'Judizmendi Vaso 1': '10018', 'Judizmendi Vaso 2': '10019',
+      'Mendizorrotza Interior Vaso 1': '10020', 'Mendizorrotza Interior Vaso 2': '10021', 'San Andrés Vaso 1': '10022', 'San Andrés Vaso 2': '10023'
+    };
+    const XML_PARAM_CODES = { pHinsitu: 1, pHlab: 2, TURBinsitu: 3, TURBI_LAB: 4, CLRESIDUALinsitu: 5, CLCOMBinsitu: 6, TIEMPORECIR: 7, Conductividad: 8, CO2: 9, HRELATIVA: 10, 'Tªambiente': 11, T_AGUA: 12, Staphylococcus: 13, 'E.coli': 14, Legionella: 15, Pseudomonas: 16 };
+    const XML_PARAM_META = {
+      pHinsitu: { idLugar: 1, idMetodo: 10 }, pHlab: { idLugar: 2, idMetodo: 10 }, TURBinsitu: { idLugar: 1, idMetodo: 3 }, TURBI_LAB: { idLugar: 2, idMetodo: 3 },
+      CLRESIDUALinsitu: { idLugar: 1, idMetodo: 4 }, CLCOMBinsitu: { idLugar: 1, idMetodo: 5 }, TIEMPORECIR: { idLugar: 1, idMetodo: 6 }, Conductividad: { idLugar: 1, idMetodo: 7 },
+      CO2: { idLugar: 3, idMetodo: 8 }, HRELATIVA: { idLugar: 3, idMetodo: 9 }, 'Tªambiente': { idLugar: 3, idMetodo: 11 }, T_AGUA: { idLugar: 1, idMetodo: 12 },
+      Staphylococcus: { idLugar: 2, idMetodo: 13 }, 'E.coli': { idLugar: 2, idMetodo: 14 }, Legionella: { idLugar: 2, idMetodo: 15 }, Pseudomonas: { idLugar: 2, idMetodo: 16 }
+    };
+    const state = { allRows: [], filteredRows: [], chart: null, summaryCharts: [], workbookName: '', installationPools: new Map() };
+
+    const fileInput = document.getElementById('fileInput');
+    const poolSelect = document.getElementById('poolSelect');
+    const paramSelect = document.getElementById('paramSelect');
+    const onlyNonCompliance = document.getElementById('onlyNonCompliance');
+    const sortBy = document.getElementById('sortBy');
+    const searchInput = document.getElementById('searchInput');
+    const tbody = document.getElementById('tbody');
+    const errorBox = document.getElementById('errorBox');
+    const progressPanel = document.getElementById('progressPanel');
+    const progressText = document.getElementById('progressText');
+    const progressBar = document.getElementById('progressBar');
+    const allParamSummary = document.getElementById('allParamSummary');
+    const xmlButton = document.getElementById('xmlButton');
+
+    fileInput.addEventListener('change', handleFile);
+    [poolSelect, paramSelect, onlyNonCompliance, sortBy, searchInput].forEach(el => el.addEventListener('input', refreshView));
+    xmlButton.addEventListener('click', exportSelectedPoolXml);
+
+    function showError(msg) { errorBox.style.display = 'block'; errorBox.textContent = msg; }
+    function clearError() { errorBox.style.display = 'none'; errorBox.textContent = ''; }
+    function sleepFrame() { return new Promise(resolve => requestAnimationFrame(resolve)); }
+    async function setProgress(percent, text) { progressPanel.style.display = 'block'; progressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`; progressText.textContent = text || 'Leyendo Excel…'; await sleepFrame(); }
+    function hideProgress() { progressPanel.style.display = 'none'; progressBar.style.width = '0%'; progressText.textContent = 'Leyendo Excel…'; }
+
+    function normalizeText(v) { return String(v ?? '').replace(/\s+/g, ' ').trim(); }
+    function stripAccents(s) { return normalizeText(s).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+    function normKey(s) {
+      return stripAccents(s).toUpperCase()
+        .replace(/ª/g, 'A').replace(/º/g, 'O')
+        .replace(/ABE(?:TX|CH)U(?:CO|KO)/g, 'ABETXUKO')
+        .replace(/MENDIZORROZA/g, 'MENDIZORROTZA')
+        .replace(/SAN\s+ANDRES/g, 'SAN ANDRES')
+        .replace(/\bINT\b/g, 'INTERIOR')
+        .replace(/\bEXT\b/g, 'EXTERIOR')
+        .replace(/[.,]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+    function titleCase(s) { return normalizeText(s).toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); }
+    function displayInstallation(instKey) {
+      return titleCase(instKey.replace(/ABETXUKO/g, 'Abetxuko').replace(/MENDIZORROTZA/g, 'Mendizorrotza').replace(/SAN ANDRES/g, 'San Andrés'));
+    }
+    function parsePoolName(raw) {
+      const txt = normalizeText(raw);
+      if (!txt) return null;
+      const key = normKey(txt);
+      const m = key.match(/^(.*?)\s+VASO\s*(\d+)/i);
+      if (m) {
+        const instKey = normalizeText(m[1]);
+        const vasoNum = m[2];
+        return { instKey, vasoNum, pool: `${displayInstallation(instKey)} Vaso ${vasoNum}` };
+      }
+      const v = key.match(/^VASO\s*(\d+)/i);
+      if (v) return { instKey: '', vasoNum: v[1], pool: `Vaso ${v[1]}` };
+      return { instKey: key, vasoNum: '', pool: displayInstallation(key) };
+    }
+
+    function parseDate(value) {
+      if (!value && value !== 0) return null;
+      if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+      if (typeof value === 'number') {
+        const parsed = XLSX.SSF.parse_date_code(value);
+        if (!parsed) return null;
+        const dt = new Date(parsed.y, parsed.m - 1, parsed.d);
+        return Number.isNaN(dt.getTime()) ? null : dt;
+      }
+      const raw = normalizeText(value);
+      const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      const dt = new Date(raw);
+      return Number.isNaN(dt.getTime()) ? null : dt;
+    }
+    function formatDate(dt) { return dt instanceof Date && !Number.isNaN(dt.getTime()) ? dt.toLocaleDateString('es-ES') : ''; }
+    function parseNumber(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+      const raw = normalizeText(value).replace(/\./g, '').replace(',', '.');
+      if (!raw) return null;
+      const num = Number(raw);
+      return Number.isFinite(num) ? num : null;
+    }
+    function round1(v) { return v == null ? null : Math.round((v + Number.EPSILON) * 10) / 10; }
+
+    function inferReason(paramKey, pool, value, difference) {
+      const cfg = PARAM_CONFIG[paramKey] || { min: null, max: null };
+      let min = cfg.min, max = cfg.max;
+      if (cfg.fixedByPool) max = RECIRC_TARGETS[pool] ?? null;
+      const evalValue = (paramKey === 'CO2' || paramKey === 'Tªambiente') ? difference : value;
+      if (evalValue == null) return { bad: 0, reason: '' };
+      const reasons = [];
+      if (min != null && evalValue < min) reasons.push(`menor que ${min}`);
+      if (max != null && evalValue > max) reasons.push(`mayor que ${max}`);
+      return { bad: reasons.length ? 1 : 0, reason: reasons.join(' y ') };
+    }
+
+    function fillMerges(sheet) {
+      const range = XLSX.utils.decode_range(sheet['!ref']);
+      const matrix = [];
+      const maxRow = Math.min(range.e.r, MAX_EXCEL_ROWS - 1);
+      for (let r = range.s.r; r <= maxRow; r++) {
+        const row = [];
+        for (let c = range.s.c; c <= range.e.c; c++) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          row.push(sheet[addr] ? sheet[addr].v : null);
+        }
+        matrix.push(row);
+      }
+      (sheet['!merges'] || []).forEach(m => {
+        const topVal = matrix[m.s.r]?.[m.s.c] ?? null;
+        for (let r = m.s.r; r <= Math.min(m.e.r, MAX_EXCEL_ROWS - 1); r++) {
+          for (let c = m.s.c; c <= m.e.c; c++) if (matrix[r] && (matrix[r][c] == null || matrix[r][c] === '')) matrix[r][c] = topVal;
+        }
+      });
+      return matrix;
+    }
+
+    function isDateHeader(v) { return /FECHAS?\s+MUESTREO/i.test(stripAccents(v)); }
+    function colLabel(v) { return normKey(v).replace(/_/g, ' '); }
+    function getBlocks(matrix) {
+      const row1 = matrix[0] || [], row2 = matrix[1] || [];
+      const dateCols = [];
+      for (let c = 0; c < row2.length; c++) if (isDateHeader(row2[c])) dateCols.push(c);
+      return dateCols.map((dateCol, i) => {
+        const next = dateCols[i + 1] ?? row2.length;
+        let header = row1[dateCol];
+        if (/^PARÁMETRO|^PARAMETRO|^NB$/i.test(stripAccents(header))) header = null;
+        if (!header) header = row1[dateCol + 1];
+        if (!header) for (let c = dateCol; c < next; c++) if (row1[c] && !/^PARÁMETRO|^PARAMETRO|^NB$/i.test(stripAccents(row1[c]))) { header = row1[c]; break; }
+        if (!header) for (let c = dateCol; c >= 0; c--) if (row1[c] && !/^PARÁMETRO|^PARAMETRO|^NB$/i.test(stripAccents(row1[c]))) { header = row1[c]; break; }
+        return { dateCol, endCol: next, header: normalizeText(header) };
+      }).filter(b => b.header);
+    }
+    function findCol(row2, block, patterns) {
+      for (let c = block.dateCol; c < block.endCol; c++) {
+        const label = colLabel(row2[c]);
+        if (patterns.some(p => p.test(label))) return c;
+      }
+      return null;
+    }
+    function expandPoolsForParam(paramKey, poolInfo) {
+      const cfg = PARAM_CONFIG[paramKey] || {};
+      if (!cfg.airShared || !poolInfo.instKey) return [poolInfo.pool];
+      const list = state.installationPools.get(poolInfo.instKey);
+      return list && list.length ? list : [poolInfo.pool];
+    }
+    function rememberPool(poolInfo) {
+      if (!poolInfo || !poolInfo.instKey || !poolInfo.vasoNum) return;
+      const list = state.installationPools.get(poolInfo.instKey) || [];
+      if (!list.includes(poolInfo.pool)) list.push(poolInfo.pool);
+      list.sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      state.installationPools.set(poolInfo.instKey, list);
+    }
+
+    function parseParameterSheet(sheetName, matrix, rememberOnly = false) {
+      const rows = [], row2 = matrix[1] || [];
+      const blocks = getBlocks(matrix);
+      for (const block of blocks) {
+        const poolInfo = parsePoolName(block.header);
+        if (!poolInfo) continue;
+        if (!PARAM_CONFIG[sheetName]?.airShared) rememberPool(poolInfo);
+        if (rememberOnly) continue;
+        const controlCol = findCol(row2, block, [/TIPO.*CONTROL/]);
+        const valueCol = findCol(row2, block, [/^VALOR$/]);
+        const interiorCol = findCol(row2, block, [/VALOR\s*INTERIOR/]);
+        const exteriorCol = findCol(row2, block, [/VALOR\s*EXTERIOR/]);
+        const ambienteCol = findCol(row2, block, [/VALOR\s*AMBIENTE/, /^VALOR$/]);
+        const aguaCol = findCol(row2, block, [/VALOR\s*AGUA/]);
+        const vasoCol = findCol(row2, block, [/VALOR\s*VASO/, /^VALOR$/]);
+        const pools = expandPoolsForParam(sheetName, poolInfo);
+        for (let r = 2; r < Math.min(matrix.length, MAX_EXCEL_ROWS); r++) {
+          const date = parseDate(matrix[r]?.[block.dateCol]);
+          if (!date || date.getFullYear() < 2000) continue;
+          let valor = null, valor2 = null, diferencia = null;
+          if (sheetName === 'CO2') {
+            valor = parseNumber(matrix[r]?.[interiorCol]);
+            valor2 = parseNumber(matrix[r]?.[exteriorCol]);
+            if (valor == null && valor2 == null) continue;
+            diferencia = (valor != null && valor2 != null) ? round1(valor - valor2) : null;
+          } else if (sheetName === 'Tªambiente') {
+            valor = parseNumber(matrix[r]?.[ambienteCol]);
+            valor2 = parseNumber(matrix[r]?.[aguaCol]);
+            if (valor == null && valor2 == null) continue;
+            diferencia = (valor != null && valor2 != null) ? round1(valor - valor2) : null;
+          } else if (sheetName === 'Conductividad') {
+            valor = parseNumber(matrix[r]?.[vasoCol]);
+            if (valor == null) continue;
+            valor2 = 290;
+            diferencia = round1(valor - 290);
+            valor = diferencia;
+          } else {
+            valor = parseNumber(matrix[r]?.[valueCol]);
+            if (valor == null) continue;
+          }
+          valor = round1(valor); valor2 = round1(valor2);
+          for (const pool of pools) {
+            const { bad, reason } = inferReason(sheetName, pool, valor, diferencia);
+            rows.push({
+              fecha: date,
+              fechaTexto: formatDate(date),
+              vaso: pool,
+              parametro: PARAM_CONFIG[sheetName]?.nombre || sheetName,
+              parametroClave: sheetName,
+              valor,
+              valor2,
+              diferencia,
+              incumplimiento: bad,
+              motivo: reason
+            });
+          }
+        }
+      }
+      return rows;
+    }
+
+    function readFileAsArrayBuffer(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error("No se pudo leer el archivo"));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    async function handleFile(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      clearError();
+      try {
+        state.workbookName = file.name;
+        state.installationPools = new Map();
+        await setProgress(5, 'Leyendo archivo Excel…');
+        const buffer = await readFileAsArrayBuffer(file);
+        await setProgress(15, 'Interpretando hojas…');
+        const wb = XLSX.read(buffer, { type: 'array', cellDates: true, raw: true, dense: false, sheetRows: MAX_EXCEL_ROWS });
+        const sheets = wb.SheetNames.filter(n => PARAM_CONFIG[n] && !/^RESUMEN/i.test(n) && n !== 'LISTA DESPLEGABLES');
+        const matrices = new Map();
+        for (let i = 0; i < sheets.length; i++) { const name = sheets[i]; await setProgress(15 + Math.round((i / Math.max(1, sheets.length)) * 25), `Preparando hoja ${i + 1}/${sheets.length}: ${name}`); const sheet = wb.Sheets[name]; if (sheet?.['!ref']) matrices.set(name, fillMerges(sheet)); }
+        let idx = 0;
+        for (const [name, matrix] of matrices) { await setProgress(45 + Math.round((idx++ / Math.max(1, matrices.size)) * 15), `Detectando vasos: ${name}`); if (!PARAM_CONFIG[name]?.airShared) parseParameterSheet(name, matrix, true); }
+        const allRows = [];
+        idx = 0;
+        for (const [name, matrix] of matrices) { await setProgress(60 + Math.round((idx++ / Math.max(1, matrices.size)) * 30), `Procesando medidas: ${name}`); allRows.push(...parseParameterSheet(name, matrix, false)); }
+        if (!allRows.length) throw new Error('No se han encontrado registros válidos.');
+        state.allRows = allRows;
+        await setProgress(95, 'Dibujando vista…');
+        buildSelectors();
+        refreshView();
+        await setProgress(100, 'Datos cargados.');
+        setTimeout(hideProgress, 350);
+      } catch (err) {
+        console.error(err);
+        state.allRows = [];
+        tbody.innerHTML = '';
+        renderSummary([]); updateKpis([]); destroyChart();
+        hideProgress();
+        showError(`No he podido leer el Excel: ${err.message}`);
+      }
+    }
+
+    function buildSelectors() {
+      const pools = [...new Set(state.allRows.map(r => r.vaso))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      const params = [...new Set(state.allRows.map(r => r.parametro))].sort((a, b) => a.localeCompare(b, 'es'));
+      const currentPool = poolSelect.value, currentParam = paramSelect.value;
+      poolSelect.innerHTML = `<option value="">Todos</option>${pools.map(v => `<option ${v === currentPool ? 'selected' : ''} value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('')}`;
+      paramSelect.innerHTML = `<option value="">Todos</option>${params.map(v => `<option ${v === currentParam ? 'selected' : ''} value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('')}`;
+    }
+    function escapeHtml(text) { return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;'); }
+    function displayVal(v) { return v == null || Number.isNaN(v) ? '' : String(round1(v)).replace('.', ','); }
+    function metricValue(row) { if ((row.parametroClave === 'CO2' || row.parametroClave === 'Conductividad') && row.diferencia != null) return row.diferencia; return row.valor; }
+    function metricLabel(row) { if (row?.parametroClave === 'CO2' || row?.parametroClave === 'Conductividad') return 'diferencia'; return 'valor'; }
+    function updateTableHeaders() { const thValor = document.getElementById('thValor'); const thValor2 = document.getElementById('thValor2'); const selectedParam = paramSelect.value; if (selectedParam === 'CO2') { thValor.textContent = 'interior'; thValor2.textContent = 'exterior'; } else if (selectedParam === 'Tª ambiente') { thValor.textContent = 'aire'; thValor2.textContent = 'agua'; } else { thValor.textContent = 'valor'; thValor2.textContent = 'valor 2'; } }
+
+    function refreshView() {
+      let rows = [...state.allRows];
+      const pool = poolSelect.value, param = paramSelect.value, onlyBad = onlyNonCompliance.value === '1';
+      const search = normalizeText(searchInput.value).toLowerCase();
+      if (pool) rows = rows.filter(r => r.vaso === pool);
+      if (param) rows = rows.filter(r => r.parametro === param);
+      if (onlyBad) rows = rows.filter(r => r.incumplimiento === 1);
+      if (search) rows = rows.filter(r => [r.fechaTexto, r.vaso, r.parametro, String(r.valor), String(r.valor2 ?? ''), String(r.diferencia ?? ''), r.motivo].join(' ').toLowerCase().includes(search));
+      rows.sort(getSorter(sortBy.value));
+      state.filteredRows = rows;
+      updateTableHeaders(); renderTable(rows); renderSummary(rows); updateKpis(rows); renderChart(rows, pool); renderAllParamSummary(pool);
+    }
+    function getSorter(mode) {
+      if (mode === 'fecha_asc') return (a, b) => a.fecha - b.fecha;
+      if (mode === 'fecha_desc') return (a, b) => b.fecha - a.fecha;
+      if (mode === 'valor_asc') return (a, b) => (metricValue(a) ?? -Infinity) - (metricValue(b) ?? -Infinity) || a.fecha - b.fecha;
+      return (a, b) => (metricValue(b) ?? -Infinity) - (metricValue(a) ?? -Infinity) || b.fecha - a.fecha;
+    }
+    function renderTable(rows) {
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${escapeHtml(r.fechaTexto)}</td>
+          <td>${escapeHtml(r.vaso)}</td>
+          <td>${escapeHtml(r.parametro)}</td>
+          <td>${displayVal(r.valor)}</td>
+          <td>${displayVal(r.valor2)}</td>
+          <td>${displayVal(r.diferencia)}</td>
+          <td><span class="badge bad-${r.incumplimiento}">${r.incumplimiento}</span></td>
+          <td>${escapeHtml(r.motivo)}</td>
+        </tr>`).join('');
+    }
+    function updateKpis(rows) {
+      const badDays = new Set(rows.filter(r => r.incumplimiento).map(r => `${r.vaso}__${r.parametro}__${r.fechaTexto}`)).size;
+      document.getElementById('kpiRows').textContent = rows.length;
+      document.getElementById('kpiBad').textContent = rows.filter(r => r.incumplimiento).length;
+      document.getElementById('kpiBadDays').textContent = badDays;
+      document.getElementById('kpiParams').textContent = new Set(rows.map(r => r.parametro)).size;
+    }
+    function renderSummary(rows) {
+      const target = document.getElementById('summary');
+      if (!rows.length) { target.innerHTML = '<div class="muted">Sin datos para la selección actual.</div>'; return; }
+      const byParam = new Map();
+      for (const row of rows) {
+        if (!byParam.has(row.parametro)) byParam.set(row.parametro, { total: 0, bad: 0, dates: new Set(), values: [] });
+        const item = byParam.get(row.parametro);
+        item.total += 1; const mv = metricValue(row); if (mv != null) item.values.push(mv);
+        if (row.incumplimiento) { item.bad += 1; item.dates.add(`${row.vaso}__${row.fechaTexto}`); }
+      }
+      target.innerHTML = [...byParam.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([name, item]) => {
+        const values = item.values.slice().sort((a,b)=>a-b);
+        const avg = values.reduce((acc, v) => acc + v, 0) / values.length;
+        const med = values.length ? (values[Math.floor((values.length-1)/2)] + values[Math.ceil((values.length-1)/2)]) / 2 : null;
+        return `<div style="padding: 12px 0; border-bottom: 1px solid var(--line);">
+          <div style="font-weight: 700;">${escapeHtml(name)}</div>
+          <div class="row"><span class="pill">Registros: ${item.total}</span><span class="pill">Incumplimientos: ${item.bad}</span><span class="pill">Días con incumplimiento: ${item.dates.size}</span><span class="pill">Media: ${displayVal(round1(avg))}</span><span class="pill">Mín: ${displayVal(round1(values[0]))}</span><span class="pill">Máx: ${displayVal(round1(values[values.length-1]))}</span><span class="pill">Mediana: ${displayVal(round1(med))}</span></div>
+        </div>`;
+      }).join('');
+    }
+    function destroyChart() { if (state.chart) { state.chart.destroy(); state.chart = null; } }
+    function destroySummaryCharts() { state.summaryCharts.forEach(ch => ch.destroy()); state.summaryCharts = []; }
+    function renderChart(rows, selectedPool) {
+      destroyChart();
+      const chartRows = selectedPool ? rows.filter(r => r.vaso === selectedPool) : rows.slice(0, 200);
+      if (!chartRows.length) return;
+      const grouped = [...chartRows].sort((a, b) => a.fecha - b.fecha);
+      const ctx = document.getElementById('chart').getContext('2d');
+      state.chart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: grouped.map(r => r.fechaTexto), datasets: [{
+          label: selectedPool || 'Selección actual',
+          data: grouped.map(r => metricValue(r)),
+          tension: 0.2,
+          pointRadius: grouped.map(r => r.incumplimiento ? 5 : (grouped.length > 120 ? 1.5 : 3)),
+          pointBackgroundColor: grouped.map(r => r.incumplimiento ? '#dc2626' : '#2563eb'),
+          pointBorderColor: grouped.map(r => r.incumplimiento ? '#dc2626' : '#2563eb'),
+          borderWidth: 2
+        }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: false, resizeDelay: 150, plugins: { legend: { display: true }, tooltip: { callbacks: { afterLabel: (ctx) => { const row = grouped[ctx.dataIndex]; return [row.parametro, `${metricLabel(row)}: ${displayVal(metricValue(row))}`, row.diferencia != null && metricLabel(row) !== 'diferencia' ? `Diferencia: ${displayVal(row.diferencia)}` : '', row.incumplimiento ? `Incumplimiento: ${row.motivo}` : 'Conforme'].filter(Boolean); } } } }, scales: { x: { ticks: { maxTicksLimit: 12, autoSkip: true } }, y: { beginAtZero: false } } }
+      });
+    }
+
+    function statsForRows(rows) {
+      const values = rows.map(metricValue).filter(v => v != null).sort((a, b) => a - b);
+      const avg = values.length ? values.reduce((a, v) => a + v, 0) / values.length : null;
+      const med = values.length ? (values[Math.floor((values.length - 1) / 2)] + values[Math.ceil((values.length - 1) / 2)]) / 2 : null;
+      const badDays = new Set(rows.filter(r => r.incumplimiento).map(r => r.fechaTexto)).size;
+      return { values, avg, med, min: values[0], max: values[values.length - 1], total: rows.length, bad: rows.filter(r => r.incumplimiento).length, badDays };
+    }
+
+    function renderAllParamSummary(selectedPool) {
+      destroySummaryCharts();
+      if (!selectedPool) { allParamSummary.innerHTML = '<div class="muted">Selecciona un vaso concreto para ver esta vista.</div>'; return; }
+      const poolRows = state.allRows.filter(r => r.vaso === selectedPool);
+      if (!poolRows.length) { allParamSummary.innerHTML = '<div class="muted">Sin datos para este vaso.</div>'; return; }
+      const byParam = new Map();
+      for (const row of poolRows) { if (!byParam.has(row.parametro)) byParam.set(row.parametro, []); byParam.get(row.parametro).push(row); }
+      const entries = [...byParam.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es'));
+      allParamSummary.innerHTML = entries.map(([param, rows], i) => {
+        const st = statsForRows(rows); const label = metricLabel(rows[0]);
+        return `<div class="chart-card"><h3>${escapeHtml(param)}</h3><div class="row"><span class="pill">Dato: ${escapeHtml(label)}</span><span class="pill">Registros: ${st.total}</span><span class="pill">Incumplimientos: ${st.bad}</span><span class="pill">Días inc.: ${st.badDays}</span><span class="pill">Media: ${displayVal(st.avg)}</span><span class="pill">Mín: ${displayVal(st.min)}</span><span class="pill">Máx: ${displayVal(st.max)}</span><span class="pill">Mediana: ${displayVal(st.med)}</span></div><div class="mini-chart-area"><canvas id="paramChart_${i}"></canvas></div></div>`;
+      }).join('');
+      entries.forEach(([param, rows], i) => {
+        const ordered = [...rows].sort((a, b) => a.fecha - b.fecha);
+        const ctx = document.getElementById(`paramChart_${i}`)?.getContext('2d'); if (!ctx) return;
+        const chart = new Chart(ctx, { type: 'line', data: { labels: ordered.map(r => r.fechaTexto), datasets: [{ label: `${param} (${metricLabel(ordered[0])})`, data: ordered.map(metricValue), tension: 0.2, pointRadius: ordered.map(r => r.incumplimiento ? 5 : (ordered.length > 120 ? 1.5 : 3)), pointBackgroundColor: ordered.map(r => r.incumplimiento ? '#dc2626' : '#2563eb'), pointBorderColor: ordered.map(r => r.incumplimiento ? '#dc2626' : '#2563eb'), borderWidth: 2 }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, resizeDelay: 150, plugins: { legend: { display: true }, tooltip: { callbacks: { afterLabel: (ctx) => { const row = ordered[ctx.dataIndex]; return [`${metricLabel(row)}: ${displayVal(metricValue(row))}`, row.diferencia != null && metricLabel(row) !== 'diferencia' ? `Diferencia: ${displayVal(row.diferencia)}` : '', row.incumplimiento ? `Incumplimiento: ${row.motivo}` : 'Conforme'].filter(Boolean); } } } }, scales: { x: { ticks: { maxTicksLimit: 8, autoSkip: true } }, y: { beginAtZero: false } } } });
+        state.summaryCharts.push(chart);
+      });
+    }
+
+
+    function xmlEscape(value) {
+      return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+    }
+    function xmlNumber(value) { return value == null || Number.isNaN(value) ? '' : String(round1(value)).replace('.', ','); }
+    function workbookYear() {
+      const m = state.workbookName.match(/20\d{2}/);
+      if (m) return m[0];
+      const years = state.allRows.map(r => r.fecha?.getFullYear()).filter(Boolean);
+      return years.length ? String(Math.max(...years)) : String(new Date().getFullYear());
+    }
+    function poolXmlCode(pool) {
+      if (XML_POOL_CODES[pool]) return XML_POOL_CODES[pool];
+      const pools = [...new Set(state.allRows.map(r => r.vaso))].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+      const idx = pools.indexOf(pool);
+      return String(90000 + Math.max(0, idx + 1));
+    }
+    function rowsByParamForPool(pool) {
+      const byKey = new Map();
+      for (const row of state.allRows.filter(r => r.vaso === pool)) {
+        const key = row.parametroClave || row.parametro;
+        if (!byKey.has(key)) byKey.set(key, []);
+        byKey.get(key).push(row);
+      }
+      return [...byKey.entries()].sort((a, b) => (XML_PARAM_CODES[a[0]] ?? 999) - (XML_PARAM_CODES[b[0]] ?? 999));
+    }
+    function makePoolXml(pool) {
+      const poolRows = state.allRows.filter(r => r.vaso === pool);
+      if (!poolRows.length) throw new Error('No hay datos para el vaso seleccionado.');
+      const dates = poolRows.map(r => r.fecha).filter(d => d instanceof Date && !Number.isNaN(d.getTime())).sort((a, b) => a - b);
+      const fechaA = dates.length ? formatDate(dates[0]) : '01/01/' + workbookYear();
+      const fechaC = dates.length ? formatDate(dates[dates.length - 1]) : '31/12/' + workbookYear();
+      const numDiasAp = dates.length ? Math.max(1, Math.round((dates[dates.length - 1] - dates[0]) / 86400000) + 1) : '';
+      const totalValores = poolRows.length;
+      const lines = [];
+      lines.push('<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>');
+      lines.push('<muestreos xsi:noNamespaceSchemaLocation="altaMuestra.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">');
+      lines.push('  <muestreo>');
+      lines.push('    <cod_seguridad>21100190221732</cod_seguridad>');
+      lines.push(`    <annio>${xmlEscape(workbookYear())}</annio>`);
+      lines.push('    <laboratorio>68</laboratorio>');
+      lines.push('    <mvasos>');
+      lines.push('      <mvaso>');
+      lines.push(`        <cod_v>${xmlEscape(poolXmlCode(pool))}</cod_v>`);
+      lines.push('        <c_inicial_v>1</c_inicial_v>');
+      lines.push(`        <c_rutina_v>${Math.max(0, totalValores - 1)}</c_rutina_v>`);
+      lines.push('        <c_periodico_v>0</c_periodico_v>');
+      lines.push('        <id_pm>2</id_pm>');
+      lines.push('        <id_tipo_analisis>1</id_tipo_analisis>');
+      lines.push(`        <fecha_a>${xmlEscape(fechaA)}</fecha_a>`);
+      lines.push(`        <fecha_c>${xmlEscape(fechaC)}</fecha_c>`);
+      lines.push(`        <numdiasAp>${xmlEscape(numDiasAp)}</numdiasAp>`);
+      lines.push('        <parametros>');
+      for (const [paramKey, rows] of rowsByParamForPool(pool)) {
+        const st = statsForRows(rows);
+        const meta = XML_PARAM_META[paramKey] || { idLugar: 1, idMetodo: 1 };
+        lines.push('          <parametro>');
+        lines.push(`            <id_parametro>${xmlEscape(XML_PARAM_CODES[paramKey] ?? 999)}</id_parametro>`);
+        lines.push(`            <dias_nc>${st.badDays}</dias_nc>`);
+        lines.push(`            <deter>${st.total}</deter>`);
+        lines.push(`            <deter_c>${Math.max(0, st.total - st.bad)}</deter_c>`);
+        lines.push(`            <idLugar>${xmlEscape(meta.idLugar)}</idLugar>`);
+        lines.push(`            <idMetodo>${xmlEscape(meta.idMetodo)}</idMetodo>`);
+        lines.push(`            <vc_med>${xmlNumber(st.avg)}</vc_med>`);
+        lines.push(`            <vc_min>${xmlNumber(st.min)}</vc_min>`);
+        lines.push(`            <vc_max>${xmlNumber(st.max)}</vc_max>`);
+        lines.push('          </parametro>');
+      }
+      lines.push('        </parametros>');
+      lines.push('      </mvaso>');
+      lines.push('    </mvasos>');
+      lines.push('  </muestreo>');
+      lines.push('</muestreos>');
+      return lines.join('\n');
+    }
+    function downloadText(filename, text, type) {
+      const blob = new Blob([text], { type: type || 'application/xml;charset=ISO-8859-1' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    function exportSelectedPoolXml() {
+      const pool = poolSelect.value;
+      if (!pool) { showError('Selecciona un vaso concreto antes de generar el XML.'); return; }
+      try {
+        clearError();
+        const xml = makePoolXml(pool);
+        const safeName = normKey(pool).toLowerCase().replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '');
+        downloadText(`siloe_${safeName || 'vaso'}_${workbookYear()}.xml`, xml, 'application/xml;charset=ISO-8859-1');
+      } catch (err) { showError(`No he podido generar el XML: ${err.message}`); }
+    }
+
+
+  </script>
+</body>
+</html>
